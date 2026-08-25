@@ -18,7 +18,7 @@ use std::path::PathBuf;
 
 use crate::change_object::ChangeObject;
 use crate::endpoint::Endpoint;
-use crate::i18n::{i18n, i18n_f, i18n_k};
+use crate::i18n::{i18n, i18n_f, i18n_k, ni18n};
 use crate::job::{
     argv_display, spawn_rsync, Completion, FilterKind, FilterRule, Job, Mode, Remote, RunKind,
     Runner, Source, TransferTop,
@@ -1294,11 +1294,11 @@ impl ForesightWindow {
     /// that their order decides ties, so neither needs the expander open to see.
     fn refresh_filters_state(&self) {
         let imp = self.imp();
-        let n = imp.filters.borrow().len();
+        let n = imp.filters.borrow().len() as u32;
         let mut subtitle = match n {
             0 => i18n("Skip or keep paths by pattern (--exclude / --include)"),
-            1 => i18n("1 rule"),
-            n => i18n_k("{n} rules · the first one that matches wins", &[("n", &n.to_string())]),
+            n => ni18n("1 rule", "{n} rules · the first one that matches wins", n)
+                .replace("{n}", &n.to_string()),
         };
         // Visible with the expander shut: a rule that does nothing is the one
         // thing about this list that must not need opening it to find out.
@@ -1629,7 +1629,7 @@ impl ForesightWindow {
                 None => "",
             });
         imp.suppress_combo.set(true);
-        let list = gtk::StringList::new(&["Choose a preset…"]);
+        let list = gtk::StringList::new(&[&i18n("Choose a preset…")]);
         for p in imp.profiles.borrow().iter() {
             list.append(&p.name);
         }
@@ -2170,7 +2170,8 @@ impl ForesightWindow {
             PreviewOutcome::Confirm => self.confirm_idle_excludes_then_sync(),
             PreviewOutcome::Report => {
                 let n = imp.preview_store.get().map(|s| s.n_items()).unwrap_or(0);
-                self.toast(&format!("Preview: {n} change(s)"));
+                let msg = ni18n("Preview: {n} change", "Preview: {n} changes", n as u32);
+                self.toast(&msg.replace("{n}", &n.to_string()));
                 let idle = self.idle_rules();
                 if !idle.is_empty() {
                     let filters = imp.filters.borrow();
@@ -2332,7 +2333,7 @@ impl ForesightWindow {
         self.hide_banner();
         imp.run_errors.borrow_mut().clear();
         imp.overall_progress.set_fraction(0.0);
-        imp.overall_progress.set_text(Some("Starting…"));
+        imp.overall_progress.set_text(Some(&i18n("Starting…")));
         imp.current_file_label.set_label("");
         imp.main_stack.set_visible_child_name("transfer");
 
@@ -2377,7 +2378,7 @@ impl ForesightWindow {
                 imp.overall_progress
                     .set_fraction(f64::from(p.percent) / 100.0);
                 let text = if p.scanning() {
-                    "Scanning…".to_string()
+                    i18n("Scanning…")
                 } else {
                     format!("{}%  ·  {}  ·  {}", p.percent, p.rate_human, p.elapsed)
                 };
@@ -2405,7 +2406,7 @@ impl ForesightWindow {
         // Completion is process exit, never percent==100 (rsync can end at 99%).
         if completion.severity == Severity::Success {
             imp.overall_progress.set_fraction(1.0);
-            imp.overall_progress.set_text(Some("Done"));
+            imp.overall_progress.set_text(Some(&i18n("Done")));
         }
         self.show_completion(completion, kind);
     }
@@ -2725,10 +2726,19 @@ const DELETIONS_LISTED: usize = 20;
 /// the body names the first [`DELETIONS_LISTED`] verbatim, and anything past
 /// that is counted, never dropped without a word.
 fn deletion_confirmation(deletions: &[String]) -> (String, String) {
-    let heading = format!("Delete {} file(s) in the destination?", deletions.len());
+    let n = deletions.len() as u32;
+    let heading = ni18n(
+        "Delete {} file in the destination?",
+        "Delete {} files in the destination?",
+        n,
+    )
+    .replace("{}", &n.to_string());
     let mut lines: Vec<String> = deletions.iter().take(DELETIONS_LISTED).cloned().collect();
     if deletions.len() > DELETIONS_LISTED {
-        lines.push(format!("…and {} more", deletions.len() - DELETIONS_LISTED));
+        lines.push(i18n_f(
+            "…and {} more",
+            &[(deletions.len() - DELETIONS_LISTED).to_string()],
+        ));
     }
     (heading, lines.join("\n"))
 }
