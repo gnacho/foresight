@@ -18,6 +18,7 @@ use std::path::PathBuf;
 
 use crate::change_object::ChangeObject;
 use crate::endpoint::Endpoint;
+use crate::i18n::{i18n, i18n_f, i18n_k};
 use crate::job::{
     argv_display, spawn_rsync, Completion, FilterKind, FilterRule, Job, Mode, Remote, RunKind,
     Runner, Source, TransferTop,
@@ -745,7 +746,7 @@ impl ForesightWindow {
     /// Pick one or more folders (portal) and add them as sources.
     fn choose_add_folders(&self) {
         let dialog = gtk::FileDialog::builder()
-            .title("Add source folders")
+            .title(i18n("Add source folders"))
             .modal(true)
             .build();
         glib::spawn_future_local(glib::clone!(
@@ -762,7 +763,7 @@ impl ForesightWindow {
     /// Pick one or more files (portal) and add them as sources.
     fn choose_add_files(&self) {
         let dialog = gtk::FileDialog::builder()
-            .title("Add source files")
+            .title(i18n("Add source files"))
             .modal(true)
             .build();
         glib::spawn_future_local(glib::clone!(
@@ -913,14 +914,14 @@ impl ForesightWindow {
 
         match &remote {
             Some((RemoteSide::Dest, e)) => {
-                imp.dest_row.set_title("Remote folder");
+                imp.dest_row.set_title(&i18n("Remote folder"));
                 imp.dest_row
                     .set_subtitle(&glib::markup_escape_text(&e.to_string()));
                 imp.dest_row.set_tooltip_text(Some(&e.to_string()));
                 imp.dest_icon.set_icon_name(Some("network-server-symbolic"));
             }
             _ => {
-                imp.dest_row.set_title("Folder");
+                imp.dest_row.set_title(&i18n("Folder"));
                 imp.dest_icon.set_icon_name(Some("folder-open-symbolic"));
                 match imp.dest.borrow().as_ref() {
                     Some(path) => {
@@ -929,7 +930,7 @@ impl ForesightWindow {
                         imp.dest_row.set_tooltip_text(Some(&tooltip));
                     }
                     None => {
-                        imp.dest_row.set_subtitle("Not selected");
+                        imp.dest_row.set_subtitle(&i18n("Not selected"));
                         imp.dest_row.set_tooltip_text(None);
                     }
                 }
@@ -946,22 +947,20 @@ impl ForesightWindow {
         let with_key = crate::shortcuts::tooltip;
         imp.add_remote_source_button
             .set_tooltip_text(Some(&if dest_is_remote {
-                "The destination is already remote — rsync cannot have both ends on other machines"
-                    .to_string()
+                i18n("The destination is already remote — rsync cannot have both ends on other machines")
             } else if source_is_remote {
-                with_key("Change the remote source", "win.remote-source")
+                with_key(&i18n("Change the remote source"), "win.remote-source")
             } else {
-                with_key("Pull from a remote machine over SSH", "win.remote-source")
+                with_key(&i18n("Pull from a remote machine over SSH"), "win.remote-source")
             }));
         imp.remote_dest_button
             .set_tooltip_text(Some(&if source_is_remote {
-                "The source is already remote — rsync cannot have both ends on other machines"
-                    .to_string()
+                i18n("The source is already remote — rsync cannot have both ends on other machines")
             } else if dest_is_remote {
-                with_key("Change the remote destination", "win.remote-destination")
+                with_key(&i18n("Change the remote destination"), "win.remote-destination")
             } else {
                 with_key(
-                    "Send to a remote machine over SSH",
+                    &i18n("Send to a remote machine over SSH"),
                     "win.remote-destination",
                 )
             }));
@@ -1014,10 +1013,13 @@ impl ForesightWindow {
             .any(|r| r.kind == kind && r.pattern == pattern);
         if duplicate {
             let verb = match kind {
-                FilterKind::Include => "included",
-                FilterKind::Exclude => "excluded",
+                FilterKind::Include => i18n("included"),
+                FilterKind::Exclude => i18n("excluded"),
             };
-            self.toast(&format!("“{pattern}” is already {verb}"));
+            self.toast(&i18n_k(
+                "“{pattern}” is already {verb}",
+                &[("pattern", pattern), ("verb", &verb)],
+            ));
             return false;
         }
 
@@ -1294,24 +1296,24 @@ impl ForesightWindow {
         let imp = self.imp();
         let n = imp.filters.borrow().len();
         let mut subtitle = match n {
-            0 => "Skip or keep paths by pattern (--exclude / --include)".to_string(),
-            1 => "1 rule".to_string(),
-            n => format!("{n} rules · the first one that matches wins"),
+            0 => i18n("Skip or keep paths by pattern (--exclude / --include)"),
+            1 => i18n("1 rule"),
+            n => i18n_k("{n} rules · the first one that matches wins", &[("n", &n.to_string())]),
         };
         // Visible with the expander shut: a rule that does nothing is the one
         // thing about this list that must not need opening it to find out.
         let idle = self.idle_rules().len();
         if idle > 0 {
             subtitle.push_str(&match idle {
-                1 => " · 1 matches nothing".to_string(),
-                k => format!(" · {k} match nothing"),
+                1 => i18n(" · 1 matches nothing"),
+                k => i18n_k(" · {k} match nothing", &[("k", &k.to_string())]),
             });
         }
         let inert = self.inert_includes().len();
         if inert > 0 {
             subtitle.push_str(&match inert {
-                1 => " · 1 has no effect".to_string(),
-                k => format!(" · {k} have no effect"),
+                1 => i18n(" · 1 has no effect"),
+                k => i18n_k(" · {k} have no effect", &[("k", &k.to_string())]),
             });
         }
         imp.filters_row.set_subtitle(&subtitle);
@@ -1353,7 +1355,7 @@ impl ForesightWindow {
 
     fn choose_dest(&self) {
         let dialog = gtk::FileDialog::builder()
-            .title("Select destination folder")
+            .title(i18n("Select destination folder"))
             .modal(true)
             .build();
         glib::spawn_future_local(glib::clone!(
@@ -1396,7 +1398,7 @@ impl ForesightWindow {
             Some(e) => {
                 imp.sources_placeholder.set_visible(true);
                 imp.sources_placeholder.set_sensitive(true);
-                imp.sources_placeholder.set_title("Remote source");
+                imp.sources_placeholder.set_title(&i18n("Remote source"));
                 imp.sources_placeholder
                     .set_subtitle(&glib::markup_escape_text(&e.to_string()));
                 imp.clear_remote_source_button.set_visible(true);
@@ -1404,9 +1406,10 @@ impl ForesightWindow {
             None => {
                 imp.sources_placeholder.set_visible(sources.is_empty());
                 imp.sources_placeholder.set_sensitive(false);
-                imp.sources_placeholder.set_title("No sources yet");
-                imp.sources_placeholder
-                    .set_subtitle("Use the buttons above, or drop files and folders here");
+                imp.sources_placeholder.set_title(&i18n("No sources yet"));
+                imp.sources_placeholder.set_subtitle(&i18n(
+                    "Use the buttons above, or drop files and folders here",
+                ));
                 imp.clear_remote_source_button.set_visible(false);
             }
         }
@@ -1658,12 +1661,12 @@ impl ForesightWindow {
             .activates_default(true)
             .build();
         let dialog = adw::AlertDialog::builder()
-            .heading("Save preset")
-            .body("Save the current Advanced options under a name.")
+            .heading(i18n("Save preset"))
+            .body(i18n("Save the current Advanced options under a name."))
             .extra_child(&entry)
             .build();
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("save", "Save");
+        dialog.add_response("cancel", &i18n("Cancel"));
+        dialog.add_response("save", &i18n("Save"));
         dialog.set_response_appearance("save", adw::ResponseAppearance::Suggested);
         dialog.set_default_response(Some("save"));
         dialog.set_close_response("cancel");
@@ -2259,22 +2262,24 @@ impl ForesightWindow {
         }
 
         let pick =
-            |n: usize, one: &'static str, many: &'static str| if n == 1 { one } else { many };
+            |n: usize, one: &str, many: &str| if n == 1 { one } else { many };
         let heading = match (idle.len(), inert.len()) {
-            (0, 1) => "An include rule has no effect".to_string(),
-            (0, n) => format!("{n} include rules have no effect"),
-            (1, 0) => "An exclude rule matched nothing".to_string(),
-            (n, 0) => format!("{n} exclude rules matched nothing"),
-            _ => "Filter rules are not holding anything back".to_string(),
+            (0, 1) => i18n("An include rule has no effect"),
+            (0, n) => i18n_k("{n} include rules have no effect", &[("n", &n.to_string())]),
+            (1, 0) => i18n("An exclude rule matched nothing"),
+            (n, 0) => i18n_k("{n} exclude rules matched nothing", &[("n", &n.to_string())]),
+            _ => i18n("Filter rules are not holding anything back"),
         };
         let mut parts = Vec::new();
         if !idle.is_empty() {
-            parts.push(format!(
+            parts.push(i18n_f(
                 "{}\n\nNothing is being held back by {}, so whatever {} meant to keep \
                  in the source will be moved with everything else.",
-                idle.join("\n"),
-                pick(idle.len(), "this rule", "these rules"),
-                pick(idle.len(), "it was", "they were"),
+                &[
+                    &idle.join("\n"),
+                    pick(idle.len(), &i18n("this rule"), &i18n("these rules")),
+                    pick(idle.len(), &i18n("it was"), &i18n("they were")),
+                ],
             ));
         }
         if !inert.is_empty() {
@@ -2417,12 +2422,12 @@ impl ForesightWindow {
             Severity::Success => {
                 let toast = adw::Toast::builder()
                     .title(&completion.message)
-                    .button_label("New Job")
+                    .button_label(i18n("New Job"))
                     .action_name("win.new-job")
                     .build();
                 self.imp().toast_overlay.add_toast(toast);
             }
-            Severity::Cancelled => self.toast("Sync cancelled."),
+            Severity::Cancelled => self.toast(&i18n("Sync cancelled.")),
             // Still only a banner: nothing is put in front of the user. What
             // changes is that the banner leads to what rsync reported.
             Severity::Partial => {
@@ -2448,8 +2453,8 @@ impl ForesightWindow {
             .heading(heading)
             .body(body)
             .build();
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("sync", "Delete and Sync");
+        dialog.add_response("cancel", &i18n("Cancel"));
+        dialog.add_response("sync", &i18n("Delete and Sync"));
         dialog.set_response_appearance("sync", adw::ResponseAppearance::Destructive);
         dialog.set_default_response(Some("cancel"));
         dialog.set_close_response("cancel");
@@ -2477,17 +2482,20 @@ impl ForesightWindow {
         let errors = self.imp().run_errors.borrow();
         let mut body = message.to_string();
         if let Some(code) = code {
-            body.push_str(&format!("\n\nrsync exit code {code}."));
+            body.push_str(&i18n_k(
+                "\n\nrsync exit code {code}.",
+                &[("code", &code.to_string())],
+            ));
         }
         if !errors.is_empty() {
             body.push_str("\n\n");
             body.push_str(&errors.join("\n"));
         }
         let dialog = adw::AlertDialog::builder()
-            .heading("Sync failed")
+            .heading(i18n("Sync failed"))
             .body(body)
             .build();
-        dialog.add_response("ok", "Close");
+        dialog.add_response("ok", &i18n("Close"));
         dialog.set_default_response(Some("ok"));
         dialog.present(Some(self));
     }
@@ -2510,7 +2518,7 @@ impl ForesightWindow {
     fn report_spawn_error(&self, error: &glib::Error) {
         *self.imp().runner.borrow_mut() = None;
         self.refresh_action_sensitivity();
-        self.show_error_dialog(&format!("Could not start rsync: {error}"));
+        self.show_error_dialog(&i18n_f("Could not start rsync: {}", &[&error.to_string()]));
     }
 
     /// What a partial transfer reported, on request: the banner's button
