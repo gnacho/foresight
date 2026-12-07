@@ -25,9 +25,9 @@ pub enum Group {
 impl Group {
     pub fn title(self) -> &'static str {
         match self {
-            Group::Core => "Always applied",
-            Group::Reporting => "How Foresight reads rsync",
-            Group::Options => "Options you control",
+            Group::Core => crate::i18n::gettext_noop("Always applied"),
+            Group::Reporting => crate::i18n::gettext_noop("How Foresight reads rsync"),
+            Group::Options => crate::i18n::gettext_noop("Options you control"),
         }
     }
 

@@ -819,7 +819,7 @@ impl ForesightWindow {
 
         let remove = gtk::Button::builder()
             .icon_name("edit-delete-symbolic")
-            .tooltip_text("Remove")
+            .tooltip_text(&i18n("Remove"))
             .valign(gtk::Align::Center)
             .css_classes(["flat"])
             .build();
@@ -1207,7 +1207,7 @@ impl ForesightWindow {
             if let Some(suggestion) = dead_anchor.and_then(|d| d.suggestion) {
                 let fix = gtk::Button::builder()
                     .label("Fix")
-                    .tooltip_text(format!("Change to {suggestion}"))
+                    .tooltip_text(i18n_f("Change to {}", &[&suggestion]))
                     .valign(gtk::Align::Center)
                     .build();
                 fix.connect_clicked(glib::clone!(
@@ -1244,7 +1244,7 @@ impl ForesightWindow {
 
             let up = gtk::Button::builder()
                 .icon_name("go-up-symbolic")
-                .tooltip_text("Apply this rule earlier")
+                .tooltip_text(&i18n("Apply this rule earlier"))
                 .valign(gtk::Align::Center)
                 .css_classes(["flat"])
                 .sensitive(index > 0)
@@ -1258,7 +1258,7 @@ impl ForesightWindow {
 
             let down = gtk::Button::builder()
                 .icon_name("go-down-symbolic")
-                .tooltip_text("Apply this rule later")
+                .tooltip_text(&i18n("Apply this rule later"))
                 .valign(gtk::Align::Center)
                 .css_classes(["flat"])
                 .sensitive(index < last)
@@ -1272,7 +1272,7 @@ impl ForesightWindow {
 
             let remove = gtk::Button::builder()
                 .icon_name("edit-delete-symbolic")
-                .tooltip_text("Remove this rule")
+                .tooltip_text(&i18n("Remove this rule"))
                 .valign(gtk::Align::Center)
                 .css_classes(["flat"])
                 .build();
@@ -1593,7 +1593,7 @@ impl ForesightWindow {
     /// whose button opens the dialog with the path and the reason in it.
     fn announce_unreadable_presets(&self, error: &profiles::LoadError) {
         let toast = adw::Toast::builder()
-            .title("Saved presets could not be read")
+            .title(&i18n("Saved presets could not be read"))
             .button_label("Details")
             .priority(adw::ToastPriority::High)
             .timeout(0)
@@ -1602,7 +1602,7 @@ impl ForesightWindow {
         toast.connect_button_clicked(glib::clone!(
             #[weak(rename_to = win)]
             self,
-            move |_| win.show_preset_error("Presets could not be read", &body)
+            move |_| win.show_preset_error(&i18n("Presets could not be read"), &body)
         ));
         self.imp().toast_overlay.add_toast(toast);
     }
@@ -1694,10 +1694,10 @@ impl ForesightWindow {
     fn upsert_preset(&self, name: String) {
         match self.try_upsert_preset(&name) {
             Ok(saved) => {
-                self.announce_saved("Preset saved", &format!("Saved preset “{name}”"), &saved)
+                self.announce_saved(&i18n("Preset saved"), &i18n_k("Saved preset “{name}”", &[("name", &name)]), &saved)
             }
             Err(e) => self.show_preset_error(
-                "Preset not saved",
+                &i18n("Preset not saved"),
                 &format!("“{name}” was not saved: {e}.\n\nYour presets are as they were."),
             ),
         }
@@ -1746,14 +1746,17 @@ impl ForesightWindow {
     fn delete_selected_preset(&self) {
         match self.try_delete_selected_preset() {
             Ok(Some((name, saved))) => self.announce_saved(
-                "Preset deleted",
-                &format!("Deleted preset “{name}”"),
+                &i18n("Preset deleted"),
+                &i18n_k("Deleted preset “{name}”", &[("name", &name)]),
                 &saved,
             ),
             Ok(None) => {}
             Err((name, e)) => self.show_preset_error(
-                "Preset not deleted",
-                &format!("“{name}” is still saved: {e}.\n\nYour presets are as they were."),
+                &i18n("Preset not deleted"),
+                &i18n_f(
+                    "“{}” is still saved: {}.\n\nYour presets are as they were.",
+                    &[&name, &e.to_string()],
+                ),
             ),
         }
     }
@@ -1916,7 +1919,7 @@ impl ForesightWindow {
             return;
         }
         let dialog = adw::AlertDialog::builder()
-            .heading("Stop the transfer and close?")
+            .heading(&i18n("Stop the transfer and close?"))
             .body(close_question_body(kind))
             .build();
         dialog.add_response("keep", "Keep Transferring");
@@ -2178,8 +2181,11 @@ impl ForesightWindow {
                     let names: Vec<&str> =
                         idle.iter().map(|&i| filters[i].pattern.as_str()).collect();
                     let title = match names.len() {
-                        1 => format!("A filter rule matched nothing: {}", names[0]),
-                        n => format!("{n} filter rules matched nothing: {}", names.join(", ")),
+                        1 => i18n_f("A filter rule matched nothing: {}", &[names[0]]),
+                        n => i18n_f(
+                            "{} filter rules matched nothing: {}",
+                            &[&n.to_string(), &names.join(", ")],
+                        ),
                     };
                     self.show_banner(&title, BannerButton::None);
                     imp.filter_banner.set(true);
@@ -2201,14 +2207,14 @@ impl ForesightWindow {
                     &imp.run_errors.borrow(),
                 );
                 let dialog = adw::AlertDialog::builder()
-                    .heading("Dry run incomplete — nothing was transferred")
+                    .heading(&i18n("Dry run incomplete — nothing was transferred"))
                     .body(body)
                     .build();
                 dialog.add_response("ok", "Close");
                 dialog.set_default_response(Some("ok"));
                 dialog.present(Some(self));
             }
-            PreviewOutcome::Cancelled => self.toast("Dry run cancelled. Nothing was transferred."),
+            PreviewOutcome::Cancelled => self.toast(&i18n("Dry run cancelled. Nothing was transferred.")),
             // A dry run that itself failed (e.g. bad path): surface it as any
             // failed run is.
             // Only `Severity::Error` arrives here, which asks nothing about
@@ -2262,8 +2268,9 @@ impl ForesightWindow {
             return;
         }
 
-        let pick =
-            |n: usize, one: &str, many: &str| if n == 1 { one } else { many };
+        let pick = |n: usize, one: &str, many: &str| -> String {
+            if n == 1 { one.to_string() } else { many.to_string() }
+        };
         let heading = match (idle.len(), inert.len()) {
             (0, 1) => i18n("An include rule has no effect"),
             (0, n) => i18n_k("{n} include rules have no effect", &[("n", &n.to_string())]),
@@ -2278,21 +2285,23 @@ impl ForesightWindow {
                  in the source will be moved with everything else.",
                 &[
                     &idle.join("\n"),
-                    pick(idle.len(), &i18n("this rule"), &i18n("these rules")),
-                    pick(idle.len(), &i18n("it was"), &i18n("they were")),
+                    &pick(idle.len(), &i18n("this rule"), &i18n("these rules")),
+                    &pick(idle.len(), &i18n("it was"), &i18n("they were")),
                 ],
             ));
         }
         if !inert.is_empty() {
-            parts.push(format!(
+            parts.push(i18n_f(
                 "{}\n\nNo Exclude rule comes after {}, and files no rule matches are \
                  moved too — so every file will be moved, not only what {} {}. End the \
                  list with Include */ and Exclude * to move only what the Include \
                  rules match.",
-                inert.join("\n"),
-                pick(inert.len(), "this rule", "these rules"),
-                pick(inert.len(), "it", "they"),
-                pick(inert.len(), "matches", "match"),
+                &[
+                    &inert.join("\n"),
+                    &pick(inert.len(), &i18n("this rule"), &i18n("these rules")),
+                    &pick(inert.len(), &i18n("it"), &i18n("they")),
+                    &pick(inert.len(), &i18n("matches"), &i18n("match")),
+                ],
             ));
         }
         let body = format!(
@@ -2526,7 +2535,7 @@ impl ForesightWindow {
     /// leads here. Never opened by the run itself.
     fn present_partial_report(&self, report: &PartialReport) {
         let dialog = adw::AlertDialog::builder()
-            .heading(PARTIAL_HEADING)
+            .heading(&i18n(PARTIAL_HEADING))
             .body(report.body())
             .build();
         dialog.add_response("ok", "Close");
@@ -2674,7 +2683,7 @@ impl PartialReport {
 
 /// Heading of the dialog a partial transfer's banner leads to. Not "Sync
 /// failed": the sync ran to its end.
-const PARTIAL_HEADING: &str = "Sync finished with problems";
+const PARTIAL_HEADING: &str = crate::i18n::gettext_noop("Sync finished with problems");
 
 /// rsync's one line saying that it stopped deleting because of an I/O error.
 const DELETION_SKIPPED: &str = "IO error encountered -- skipping file deletion";
@@ -2699,16 +2708,16 @@ fn partial_banner_text(message: &str, code: Option<i32>, problems: usize) -> Str
     let mut text = message.to_string();
     match problems {
         0 => {
-            text.push_str(
+            text.push_str(&i18n(
                 " No specific errors were collected; rsync's output is in the activity log",
-            );
+            ));
             if let Some(code) = code {
-                text.push_str(&format!(" (exit code {code})"));
+                text.push_str(&i18n_f(" (exit code {})", &[&code.to_string()]));
             }
             text.push('.');
         }
-        1 => text.push_str(" 1 problem reported."),
-        n => text.push_str(&format!(" {n} problems reported.")),
+        1 => text.push_str(&i18n(" 1 problem reported.")),
+        n => text.push_str(&i18n_f(" {} problems reported.", &[&n.to_string()])),
     }
     text
 }
@@ -2735,45 +2744,43 @@ fn deletion_confirmation(deletions: &[String]) -> (String, String) {
     .replace("{}", &n.to_string());
     let mut lines: Vec<String> = deletions.iter().take(DELETIONS_LISTED).cloned().collect();
     if deletions.len() > DELETIONS_LISTED {
-        lines.push(i18n_f(
-            "…and {} more",
-            &[(deletions.len() - DELETIONS_LISTED).to_string()],
-        ));
+        let rest = (deletions.len() - DELETIONS_LISTED).to_string();
+        lines.push(i18n_f("…and {} more", &[&rest]));
     }
     (heading, lines.join("\n"))
 }
 
 fn partial_report_body(kind: Option<RunKind>, code: Option<i32>, problems: &[String]) -> String {
-    let mut body = String::from("The sync ran to its end, but not everything went through. ");
+    let mut body = i18n("The sync ran to its end, but not everything went through. ");
     body.push_str(&match problems.len() {
-        0 => "rsync reported no error lines.".to_string(),
-        1 => "rsync reported 1 problem, shown below.".to_string(),
-        n => format!("rsync reported {n} problems, shown below."),
+        0 => i18n("rsync reported no error lines."),
+        1 => i18n("rsync reported 1 problem, shown below."),
+        n => i18n_f("rsync reported {} problems, shown below.", &[&n.to_string()]),
     });
     if let Some(RunKind::Transfer { moves, deletes }) = kind {
         if deletes && problems.iter().any(|p| p.starts_with(DELETION_SKIPPED)) {
-            body.push_str(
+            body.push_str(&i18n(
                 "\n\nMirror deletions stopped part-way. Some files may already have \
                  been deleted from the destination; others that were due to be \
                  deleted were left there.",
-            );
+            ));
         }
         if moves {
-            body.push_str(
+            body.push_str(&i18n(
                 "\n\nThis was a move. Files that transferred were removed from the \
                  source; files that did not transfer are still in the source.",
-            );
+            ));
         }
     }
     if let Some(code) = code {
-        body.push_str(&format!("\n\nrsync exit code {code}."));
+        body.push_str(&i18n_f("\n\nrsync exit code {}.", &[&code.to_string()]));
     }
     if !problems.is_empty() {
         const MAX: usize = 20;
         body.push_str("\n\n");
         body.push_str(&problems[..problems.len().min(MAX)].join("\n"));
         if problems.len() > MAX {
-            body.push_str(&format!("\n…and {} more", problems.len() - MAX));
+            body.push_str(&i18n_f("\n…and {} more", &[&(problems.len() - MAX).to_string()]));
         }
     }
     body
@@ -2783,16 +2790,16 @@ fn partial_report_body(kind: Option<RunKind>, code: Option<i32>, problems: &[Str
 /// the dry run rather than borrowed from `classify_exit`, whose wording is
 /// about files that were "not transferred" — here none were meant to be.
 fn incomplete_preview_notice(code: Option<i32>, errors: usize) -> String {
-    let mut text = String::from("Dry run incomplete");
+    let mut text = i18n("Dry run incomplete");
     match errors {
         0 => {}
-        1 => text.push_str(" — rsync reported 1 error"),
-        n => text.push_str(&format!(" — rsync reported {n} errors")),
+        1 => text.push_str(&i18n(" — rsync reported 1 error")),
+        n => text.push_str(&i18n_f(" — rsync reported {} errors", &[&n.to_string()])),
     }
     if let Some(code) = code {
-        text.push_str(&format!(" (exit code {code})"));
+        text.push_str(&i18n_f(" (exit code {})", &[&code.to_string()]));
     }
-    text.push_str(". This list may be missing changes. Nothing was transferred.");
+    text.push_str(&i18n(". This list may be missing changes. Nothing was transferred."));
     text
 }
 
@@ -2800,36 +2807,36 @@ fn incomplete_preview_notice(code: Option<i32>, errors: usize) -> String {
 /// incomplete: that nothing happened, why the sync was not started, and what
 /// rsync reported.
 fn refused_start_body(deletes: bool, moves: bool, code: Option<i32>, errors: &[String]) -> String {
-    let mut body = String::from(
+    let mut body = i18n(
         "The sync was not started. Nothing was transferred, deleted or moved.\n\n\
          rsync could not finish the dry run, so the Preview may be missing changes.",
     );
     if deletes {
-        body.push_str(
+        body.push_str(&i18n(
             " Mirror deletions removes files from the destination, and the list \
              of them to confirm cannot be trusted to be complete.",
-        );
+        ));
     }
     if moves {
-        body.push_str(
+        body.push_str(&i18n(
             " Move files removes each file from the source once it has \
              transferred, and whether the exclude rules hold anything back \
              cannot be judged.",
-        );
+        ));
     }
-    body.push_str(
+    body.push_str(&i18n(
         "\n\nThe Preview shows what rsync did find. Fix what is reported below, \
          then start again.",
-    );
+    ));
     if let Some(code) = code {
-        body.push_str(&format!("\n\nrsync exit code {code}."));
+        body.push_str(&i18n_f("\n\nrsync exit code {}.", &[&code.to_string()]));
     }
     if !errors.is_empty() {
         const MAX: usize = 20;
         body.push_str("\n\n");
         body.push_str(&errors[..errors.len().min(MAX)].join("\n"));
         if errors.len() > MAX {
-            body.push_str(&format!("\n…and {} more", errors.len() - MAX));
+            body.push_str(&i18n_f("\n…and {} more", &[&(errors.len() - MAX).to_string()]));
         }
     }
     body
@@ -2839,17 +2846,17 @@ fn refused_start_body(deletes: bool, moves: bool, code: Option<i32>, errors: &[S
 /// run it is asked about: the sentences on moving and deleting appear when
 /// that run is doing those things.
 fn close_question_body(kind: RunKind) -> String {
-    let mut body = String::from(
+    let mut body = i18n(
         "A transfer is in progress. Stopping it ends rsync where it is: files \
          already transferred stay in the destination, and the rest are not \
          transferred.",
     );
     if let RunKind::Transfer { moves, deletes } = kind {
         if moves {
-            body.push_str("\n\nFiles already moved are gone from the source.");
+            body.push_str(&i18n("\n\nFiles already moved are gone from the source."));
         }
         if deletes {
-            body.push_str("\n\nFiles already deleted from the destination stay deleted.");
+            body.push_str(&i18n("\n\nFiles already deleted from the destination stay deleted."));
         }
     }
     body
@@ -2857,20 +2864,21 @@ fn close_question_body(kind: RunKind) -> String {
 
 /// What the Details dialog says when the presets file did not load.
 fn unreadable_presets_notice(error: &profiles::LoadError) -> String {
-    format!(
-        "Your saved presets were not loaded: {error}.\n\n\
+    i18n_f(
+        "Your saved presets were not loaded: {}.\n\n\
          The file has not been changed. If you save a preset, the file will \
-         first be moved aside, unchanged, and a new one started in its place."
+         first be moved aside, unchanged, and a new one started in its place.",
+        &[&error.to_string()],
     )
 }
 
 /// What is said after a save that had to move the unreadable file aside.
 fn moved_aside_notice(to: &std::path::Path) -> String {
-    format!(
+    i18n_f(
         "The presets file that was there could not be read, so it was not \
          overwritten. It was moved, unchanged, to “{}”, and a new presets file \
          was started in its place.",
-        to.display()
+        &[&to.display().to_string()],
     )
 }
 
@@ -4906,7 +4914,7 @@ impl ForesightWindow {
                 self.visible_dialog().is_none() && !banner.is_revealed(),
                 format!("{} dialog={:?}", banner_state(self), shown(self)),
             );
-            self.show_banner("Completed.", BannerButton::NewJob);
+            self.show_banner(&i18n("Completed."), BannerButton::NewJob);
             check(
                 "the banner of a finished transfer is New Job again",
                 banner.is_revealed()
@@ -5356,7 +5364,7 @@ mod tests {
         let paths = |n: usize| (1..=n).map(|i| format!("dst/f{i}")).collect::<Vec<_>>();
 
         let (heading, body) = deletion_confirmation(&paths(1));
-        assert_eq!(heading, "Delete 1 file(s) in the destination?");
+        assert_eq!(heading, "Delete 1 file in the destination?");
         assert_eq!(body, "dst/f1");
 
         // Exactly at the limit: every path, no summary line.
@@ -5375,7 +5383,7 @@ mod tests {
 
         // Far past: listed + counted always adds up to the heading.
         let (heading, body) = deletion_confirmation(&paths(5000));
-        assert_eq!(heading, "Delete 5000 file(s) in the destination?");
+        assert_eq!(heading, "Delete 5000 files in the destination?");
         assert!(body.ends_with("…and 4980 more"));
         assert!(!body.contains("dst/f21\n"));
 

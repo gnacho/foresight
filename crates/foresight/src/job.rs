@@ -934,7 +934,7 @@ where
             let completion = if cancelled.get() || !reaped || proc.has_signaled() {
                 Completion {
                     severity: Severity::Cancelled,
-                    message: "Sync was cancelled.".to_string(),
+                    message: crate::i18n::i18n("Sync was cancelled."),
                     code: None,
                 }
             } else {
